@@ -1,4 +1,4 @@
--- ShotAI Database Schema
+-- FanShot Database Schema
 -- Run this in your Supabase SQL editor
 
 -- ============================================
@@ -7,7 +7,8 @@
 CREATE TABLE IF NOT EXISTS public.users (
   id UUID REFERENCES auth.users(id) ON DELETE CASCADE PRIMARY KEY,
   email TEXT NOT NULL,
-  credits_remaining INTEGER DEFAULT 0,
+  credits INTEGER DEFAULT 3,
+  platform JSONB DEFAULT '{}',
   stripe_customer_id TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -15,7 +16,6 @@ CREATE TABLE IF NOT EXISTS public.users (
 -- Enable RLS on users
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 
--- Users can only read/update their own profile
 CREATE POLICY "Users can view own profile"
   ON public.users FOR SELECT
   USING (auth.uid() = id);
@@ -35,17 +35,17 @@ CREATE TABLE IF NOT EXISTS public.generations (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES public.users(id) ON DELETE CASCADE NOT NULL,
   style TEXT NOT NULL,
+  platform TEXT DEFAULT 'twitter',
   status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'processing', 'succeeded', 'failed')),
   input_urls TEXT[] DEFAULT '{}',
   output_urls TEXT[] DEFAULT '{}',
-  unlocked BOOLEAN DEFAULT FALSE,
+  captions TEXT[] DEFAULT '{}',
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- Enable RLS on generations
 ALTER TABLE public.generations ENABLE ROW LEVEL SECURITY;
 
--- Users can only see their own generations
 CREATE POLICY "Users can view own generations"
   ON public.generations FOR SELECT
   USING (auth.uid() = user_id);
@@ -62,41 +62,41 @@ CREATE POLICY "Users can update own generations"
 -- Storage buckets
 -- ============================================
 
--- Bucket for uploaded selfies
+-- Bucket for uploaded reference photos
 INSERT INTO storage.buckets (id, name, public)
-VALUES ('selfies', 'selfies', true)
+VALUES ('uploads', 'uploads', true)
 ON CONFLICT (id) DO NOTHING;
 
--- Bucket for generated photos
+-- Bucket for generated content
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('generations', 'generations', true)
 ON CONFLICT (id) DO NOTHING;
 
--- Storage policies for selfies bucket
-CREATE POLICY "Users can upload own selfies"
+-- Storage policies for uploads bucket
+CREATE POLICY "Users can upload own photos"
   ON storage.objects FOR INSERT
   WITH CHECK (
-    bucket_id = 'selfies' AND
+    bucket_id = 'uploads' AND
     auth.uid()::text = (storage.foldername(name))[1]
   );
 
-CREATE POLICY "Users can view own selfies"
+CREATE POLICY "Users can view own uploads"
   ON storage.objects FOR SELECT
   USING (
-    bucket_id = 'selfies' AND
+    bucket_id = 'uploads' AND
     auth.uid()::text = (storage.foldername(name))[1]
   );
 
-CREATE POLICY "Anyone can view selfies"
+CREATE POLICY "Public read uploads"
   ON storage.objects FOR SELECT
-  USING (bucket_id = 'selfies');
+  USING (bucket_id = 'uploads');
 
 -- Storage policies for generations bucket
-CREATE POLICY "Service role can upload generated photos"
+CREATE POLICY "Service role can upload generated content"
   ON storage.objects FOR INSERT
   WITH CHECK (bucket_id = 'generations');
 
-CREATE POLICY "Anyone can view generated photos"
+CREATE POLICY "Public read generated content"
   ON storage.objects FOR SELECT
   USING (bucket_id = 'generations');
 
@@ -109,12 +109,13 @@ CREATE INDEX IF NOT EXISTS idx_generations_created_at ON public.generations(crea
 
 -- ============================================
 -- Function to auto-create user profile on signup
+-- Gives 3 free credits on account creation
 -- ============================================
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
 BEGIN
-  INSERT INTO public.users (id, email, credits_remaining)
-  VALUES (NEW.id, NEW.email, 0);
+  INSERT INTO public.users (id, email, credits, platform)
+  VALUES (NEW.id, NEW.email, 3, '{}');
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;

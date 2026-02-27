@@ -7,22 +7,17 @@ import {
   Dimensions,
   Animated,
   StatusBar,
-  Alert,
-  ActivityIndicator,
+  ScrollView,
 } from 'react-native';
 import { COLORS, SPACING, FONTS, SHADOWS } from '../constants/theme';
 import { STYLES } from '../constants/styles';
-import { useAuth } from '../hooks/useAuth';
-import { uploadImage, createGeneration, startGeneration } from '../lib/supabase';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = (width - SPACING.lg * 2 - SPACING.md) / 2;
 
 export default function StylePickerScreen({ navigation, route }) {
   const { photos } = route.params;
-  const { user } = useAuth();
   const [selectedStyle, setSelectedStyle] = useState(null);
-  const [loading, setLoading] = useState(false);
   const cardAnims = useRef(STYLES.map(() => new Animated.Value(0))).current;
 
   useEffect(() => {
@@ -37,50 +32,13 @@ export default function StylePickerScreen({ navigation, route }) {
     });
   }, []);
 
-  const handleGenerate = async () => {
-    if (!selectedStyle) {
-      Alert.alert('Select a Style', 'Please choose a style for your photos.');
-      return;
-    }
+  const handleContinue = () => {
+    if (!selectedStyle) return;
 
-    if (!user) {
-      Alert.alert('Error', 'Please sign in to continue.');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      // Upload photos to Supabase storage
-      const uploadPromises = photos.map((photo, index) => {
-        const fileName = `selfie_${Date.now()}_${index}.jpg`;
-        return uploadImage(user.id, photo.uri, fileName);
-      });
-      const inputUrls = await Promise.all(uploadPromises);
-
-      // Create generation record
-      const generation = await createGeneration(
-        user.id,
-        selectedStyle.id,
-        inputUrls
-      );
-
-      // Trigger Edge Function
-      await startGeneration(generation.id);
-
-      // Navigate to processing screen
-      navigation.navigate('Processing', {
-        generationId: generation.id,
-        style: selectedStyle,
-      });
-    } catch (error) {
-      Alert.alert(
-        'Upload Failed',
-        'Failed to upload your photos. Please try again.'
-      );
-      console.error('Generation error:', error);
-    } finally {
-      setLoading(false);
-    }
+    navigation.navigate('PlatformPicker', {
+      photos,
+      selectedStyle,
+    });
   };
 
   return (
@@ -90,91 +48,89 @@ export default function StylePickerScreen({ navigation, route }) {
       <View style={styles.header}>
         <Text style={styles.title}>Choose Your Style</Text>
         <Text style={styles.subtitle}>
-          Select a style and we'll generate 20 professional photos
+          Select a style and we'll generate 20 professional promo images
         </Text>
       </View>
 
-      <View style={styles.grid}>
-        {STYLES.map((style, index) => {
-          const isSelected = selectedStyle?.id === style.id;
-          return (
-            <Animated.View
-              key={style.id}
-              style={{
-                opacity: cardAnims[index],
-                transform: [
-                  {
-                    scale: cardAnims[index].interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [0.8, 1],
-                    }),
-                  },
-                ],
-              }}
-            >
-              <TouchableOpacity
-                style={[
-                  styles.card,
-                  isSelected && {
-                    borderColor: style.color,
-                    borderWidth: 2,
-                  },
-                ]}
-                onPress={() => setSelectedStyle(style)}
-                activeOpacity={0.7}
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.grid}>
+          {STYLES.map((style, index) => {
+            const isSelected = selectedStyle?.id === style.id;
+            return (
+              <Animated.View
+                key={style.id}
+                style={{
+                  opacity: cardAnims[index],
+                  transform: [
+                    {
+                      scale: cardAnims[index].interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0.8, 1],
+                      }),
+                    },
+                  ],
+                }}
               >
-                <View
+                <TouchableOpacity
                   style={[
-                    styles.iconContainer,
-                    { backgroundColor: style.color + '20' },
+                    styles.card,
+                    isSelected && {
+                      borderColor: style.color,
+                      borderWidth: 2,
+                    },
                   ]}
+                  onPress={() => setSelectedStyle(style)}
+                  activeOpacity={0.7}
                 >
-                  <Text style={styles.icon}>{style.icon}</Text>
-                </View>
-                <Text style={styles.cardTitle}>{style.title}</Text>
-                <Text style={styles.cardDescription}>{style.description}</Text>
-                {isSelected && (
                   <View
                     style={[
-                      styles.selectedBadge,
-                      { backgroundColor: style.color },
+                      styles.iconContainer,
+                      { backgroundColor: style.color + '20' },
                     ]}
                   >
-                    <Text style={styles.selectedText}>✓</Text>
+                    <Text style={styles.icon}>{style.icon}</Text>
                   </View>
-                )}
-              </TouchableOpacity>
-            </Animated.View>
-          );
-        })}
-      </View>
+                  <Text style={styles.cardTitle}>{style.title}</Text>
+                  <Text style={styles.cardDescription}>{style.description}</Text>
+                  {isSelected && (
+                    <View
+                      style={[
+                        styles.selectedBadge,
+                        { backgroundColor: style.color },
+                      ]}
+                    >
+                      <Text style={styles.selectedText}>✓</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              </Animated.View>
+            );
+          })}
+        </View>
+      </ScrollView>
 
       <View style={styles.photoCount}>
         <Text style={styles.photoCountText}>
-          {photos.length} selfies selected
+          {photos.length} reference photos selected
         </Text>
       </View>
 
       <View style={styles.footer}>
         <TouchableOpacity
           style={[
-            styles.generateButton,
-            (!selectedStyle || loading) && styles.buttonDisabled,
+            styles.continueButton,
+            !selectedStyle && styles.buttonDisabled,
           ]}
-          onPress={handleGenerate}
-          disabled={!selectedStyle || loading}
+          onPress={handleContinue}
+          disabled={!selectedStyle}
           activeOpacity={0.8}
         >
-          {loading ? (
-            <View style={styles.loadingRow}>
-              <ActivityIndicator color={COLORS.white} />
-              <Text style={styles.generateText}> Uploading...</Text>
-            </View>
-          ) : (
-            <Text style={styles.generateText}>
-              Generate Photos ✨
-            </Text>
-          )}
+          <Text style={styles.continueText}>
+            Choose Platform
+          </Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -201,6 +157,9 @@ const styles = StyleSheet.create({
     fontSize: FONTS.sizes.sm,
     color: COLORS.textSecondary,
     lineHeight: 20,
+  },
+  scrollContent: {
+    paddingBottom: SPACING.md,
   },
   grid: {
     flexDirection: 'row',
@@ -256,18 +215,17 @@ const styles = StyleSheet.create({
   },
   photoCount: {
     alignItems: 'center',
-    marginTop: SPACING.xl,
+    marginTop: SPACING.sm,
   },
   photoCountText: {
     fontSize: FONTS.sizes.sm,
     color: COLORS.textSecondary,
   },
   footer: {
-    flex: 1,
-    justifyContent: 'flex-end',
+    paddingVertical: SPACING.md,
     paddingBottom: SPACING.xl,
   },
-  generateButton: {
+  continueButton: {
     backgroundColor: COLORS.accent,
     borderRadius: 16,
     paddingVertical: SPACING.md,
@@ -278,13 +236,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.textMuted,
     shadowOpacity: 0,
   },
-  generateText: {
+  continueText: {
     fontSize: FONTS.sizes.md,
     fontWeight: FONTS.weights.bold,
-    color: COLORS.white,
-  },
-  loadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    color: COLORS.dark,
   },
 });

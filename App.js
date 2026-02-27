@@ -11,6 +11,7 @@ import OnboardingScreen from './src/screens/OnboardingScreen';
 import AuthScreen from './src/screens/AuthScreen';
 import UploadScreen from './src/screens/UploadScreen';
 import StylePickerScreen from './src/screens/StylePickerScreen';
+import PlatformPickerScreen from './src/screens/PlatformPickerScreen';
 import ProcessingScreen from './src/screens/ProcessingScreen';
 import ResultsScreen from './src/screens/ResultsScreen';
 import PaymentScreen from './src/screens/PaymentScreen';
@@ -26,9 +27,10 @@ const screenOptions = {
   headerStyle: {
     backgroundColor: COLORS.dark,
   },
-  headerTintColor: COLORS.white,
+  headerTintColor: COLORS.accent,
   headerTitleStyle: {
     fontWeight: '600',
+    color: COLORS.white,
   },
   headerShadowVisible: false,
   contentStyle: {
@@ -43,12 +45,17 @@ function AuthenticatedStack() {
       <Stack.Screen
         name="Upload"
         component={UploadScreen}
-        options={{ title: 'ShotAI', headerLeft: () => null }}
+        options={{ title: 'FanShot', headerLeft: () => null }}
       />
       <Stack.Screen
         name="StylePicker"
         component={StylePickerScreen}
         options={{ title: 'Choose Style' }}
+      />
+      <Stack.Screen
+        name="PlatformPicker"
+        component={PlatformPickerScreen}
+        options={{ title: 'Choose Platform' }}
       />
       <Stack.Screen
         name="Processing"
@@ -63,7 +70,7 @@ function AuthenticatedStack() {
         name="Results"
         component={ResultsScreen}
         options={{
-          title: 'Your Photos',
+          title: 'Your Content',
           headerBackVisible: false,
         }}
       />
@@ -71,14 +78,14 @@ function AuthenticatedStack() {
         name="Payment"
         component={PaymentScreen}
         options={{
-          title: 'Unlock Photos',
+          title: 'Get Credits',
           presentation: 'modal',
         }}
       />
       <Stack.Screen
         name="Download"
         component={DownloadScreen}
-        options={{ title: 'Save Photos' }}
+        options={{ title: 'Save Content' }}
       />
       <Stack.Screen
         name="Error"
@@ -113,7 +120,7 @@ export default function App() {
   const { isAuthenticated, loading } = useAuth();
 
   if (loading) {
-    return null; // Could add a splash screen here
+    return null;
   }
 
   return (

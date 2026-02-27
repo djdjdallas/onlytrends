@@ -57,15 +57,25 @@ export default function AuthScreen() {
       <StatusBar barStyle="light-content" />
 
       <View style={styles.header}>
-        <Text style={styles.logo}>
-          Shot<Text style={styles.logoAccent}>AI</Text>
-        </Text>
+        <View style={styles.logoRow}>
+          <Text style={styles.logo}>Fan</Text>
+          <Text style={styles.logoAccent}>Shot</Text>
+        </View>
         <Text style={styles.subtitle}>
-          {isSignUp ? 'Create your account' : 'Welcome back'}
+          {isSignUp ? 'Create your creator account' : 'Welcome back, creator'}
         </Text>
       </View>
 
       <View style={styles.form}>
+        {isSignUp && (
+          <View style={styles.creditBadge}>
+            <Text style={styles.creditBadgeIcon}>🎁</Text>
+            <Text style={styles.creditBadgeText}>
+              3 free image credits on signup
+            </Text>
+          </View>
+        )}
+
         <View style={styles.inputContainer}>
           <Text style={styles.label}>Email</Text>
           <TextInput
@@ -99,7 +109,7 @@ export default function AuthScreen() {
           activeOpacity={0.8}
         >
           {loading ? (
-            <ActivityIndicator color={COLORS.white} />
+            <ActivityIndicator color={COLORS.dark} />
           ) : (
             <Text style={styles.buttonText}>
               {isSignUp ? 'Create Account' : 'Sign In'}
@@ -136,12 +146,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: SPACING.xxl,
   },
+  logoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   logo: {
     fontSize: FONTS.sizes.hero,
     fontWeight: FONTS.weights.heavy,
     color: COLORS.white,
   },
   logoAccent: {
+    fontSize: FONTS.sizes.hero,
+    fontWeight: FONTS.weights.heavy,
     color: COLORS.accent,
   },
   subtitle: {
@@ -151,6 +167,26 @@ const styles = StyleSheet.create({
   },
   form: {
     gap: SPACING.md,
+  },
+  creditBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.accent + '20',
+    borderRadius: 12,
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.accent + '40',
+    gap: SPACING.sm,
+  },
+  creditBadgeIcon: {
+    fontSize: 20,
+  },
+  creditBadgeText: {
+    fontSize: FONTS.sizes.sm,
+    fontWeight: FONTS.weights.semibold,
+    color: COLORS.accent,
   },
   inputContainer: {
     gap: SPACING.xs,
@@ -184,7 +220,7 @@ const styles = StyleSheet.create({
   buttonText: {
     fontSize: FONTS.sizes.md,
     fontWeight: FONTS.weights.bold,
-    color: COLORS.white,
+    color: COLORS.dark,
   },
   switchButton: {
     alignItems: 'center',

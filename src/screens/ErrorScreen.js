@@ -38,54 +38,26 @@ export default function ErrorScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.dark,
-    paddingHorizontal: SPACING.lg,
-  },
-  content: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  container: { flex: 1, backgroundColor: COLORS.dark, paddingHorizontal: SPACING.lg },
+  content: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   iconContainer: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
+    width: 100, height: 100, borderRadius: 50,
     backgroundColor: COLORS.error + '20',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: SPACING.lg,
+    justifyContent: 'center', alignItems: 'center', marginBottom: SPACING.lg,
   },
-  icon: {
-    fontSize: 48,
-  },
+  icon: { fontSize: 48 },
   title: {
-    fontSize: FONTS.sizes.xl,
-    fontWeight: FONTS.weights.bold,
-    color: COLORS.white,
-    marginBottom: SPACING.md,
+    fontSize: FONTS.sizes.xl, fontWeight: FONTS.weights.bold,
+    color: COLORS.white, marginBottom: SPACING.md,
   },
   message: {
-    fontSize: FONTS.sizes.md,
-    color: COLORS.textSecondary,
-    textAlign: 'center',
-    lineHeight: 24,
-    paddingHorizontal: SPACING.lg,
+    fontSize: FONTS.sizes.md, color: COLORS.textSecondary,
+    textAlign: 'center', lineHeight: 24, paddingHorizontal: SPACING.lg,
   },
-  footer: {
-    paddingBottom: SPACING.xxl,
-  },
+  footer: { paddingBottom: SPACING.xxl },
   retryButton: {
-    backgroundColor: COLORS.accent,
-    borderRadius: 16,
-    paddingVertical: SPACING.md,
-    alignItems: 'center',
-    ...SHADOWS.button,
+    backgroundColor: COLORS.accent, borderRadius: 16,
+    paddingVertical: SPACING.md, alignItems: 'center', ...SHADOWS.button,
   },
-  retryText: {
-    fontSize: FONTS.sizes.md,
-    fontWeight: FONTS.weights.bold,
-    color: COLORS.white,
-  },
+  retryText: { fontSize: FONTS.sizes.md, fontWeight: FONTS.weights.bold, color: COLORS.dark },
 });

@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "ShotAI",
-    "slug": "shotai",
+    "name": "FanShot",
+    "slug": "fanshot",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -9,24 +9,24 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0a0a0a"
+      "backgroundColor": "#0d0010"
     },
     "assetBundlePatterns": ["**/*"],
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.shotai.app",
+      "bundleIdentifier": "com.fanshot.app",
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "ShotAI needs access to your photo library to select selfies for AI enhancement.",
-        "NSPhotoLibraryAddUsageDescription": "ShotAI needs permission to save generated photos to your camera roll.",
-        "NSCameraUsageDescription": "ShotAI can use your camera to take selfies for AI enhancement."
+        "NSPhotoLibraryUsageDescription": "FanShot needs access to your photo library to select reference photos for AI content generation.",
+        "NSPhotoLibraryAddUsageDescription": "FanShot needs permission to save generated promo content to your camera roll.",
+        "NSCameraUsageDescription": "FanShot can use your camera to take reference photos for AI content generation."
       }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0a0a0a"
+        "backgroundColor": "#0d0010"
       },
-      "package": "com.shotai.app",
+      "package": "com.fanshot.app",
       "permissions": [
         "READ_EXTERNAL_STORAGE",
         "WRITE_EXTERNAL_STORAGE",
@@ -40,14 +40,14 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "ShotAI needs access to your photos to select selfies for AI enhancement."
+          "photosPermission": "FanShot needs access to your photos to select reference images for AI content generation."
         }
       ],
       [
         "expo-media-library",
         {
-          "photosPermission": "ShotAI needs permission to save generated photos to your camera roll.",
-          "savePhotosPermission": "ShotAI needs permission to save generated photos to your camera roll."
+          "photosPermission": "FanShot needs permission to save generated content to your camera roll.",
+          "savePhotosPermission": "FanShot needs permission to save generated content to your camera roll."
         }
       ],
       "@stripe/stripe-react-native"

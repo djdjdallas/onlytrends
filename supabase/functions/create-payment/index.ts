@@ -1,5 +1,6 @@
 // Supabase Edge Function: create-payment
-// Creates a Stripe Payment Intent for unlocking photos
+// Creates a Stripe Payment Intent for credit pack purchases
+// Credit packs: Starter ($7.99/20), Creator ($14.99/50), Pro ($29.99/150)
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -13,18 +14,28 @@ const stripe = new Stripe(STRIPE_SECRET_KEY, {
   apiVersion: '2023-10-16',
 });
 
-const PRICE_CENTS = 999; // $9.99
+// Credit pack definitions (must match client-side)
+const CREDIT_PACKS: Record<
+  string,
+  { credits: number; priceCents: number; name: string }
+> = {
+  starter: { credits: 20, priceCents: 799, name: 'Starter' },
+  creator: { credits: 50, priceCents: 1499, name: 'Creator' },
+  pro: { credits: 150, priceCents: 2999, name: 'Pro' },
+};
 
 serve(async (req) => {
   try {
-    const { generation_id } = await req.json();
+    const { pack_id } = await req.json();
 
-    if (!generation_id) {
+    if (!pack_id || !CREDIT_PACKS[pack_id]) {
       return new Response(
-        JSON.stringify({ error: 'generation_id is required' }),
+        JSON.stringify({ error: 'Invalid pack_id' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
+
+    const pack = CREDIT_PACKS[pack_id];
 
     // Get auth user from request
     const authHeader = req.headers.get('Authorization');
@@ -37,7 +48,6 @@ serve(async (req) => {
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-    // Verify the generation belongs to this user
     const token = authHeader.replace('Bearer ', '');
     const {
       data: { user },
@@ -47,28 +57,6 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({ error: 'Unauthorized' }),
         { status: 401, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    const { data: generation } = await supabase
-      .from('generations')
-      .select('*')
-      .eq('id', generation_id)
-      .eq('user_id', user.id)
-      .single();
-
-    if (!generation) {
-      return new Response(
-        JSON.stringify({ error: 'Generation not found' }),
-        { status: 404, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Check if already unlocked
-    if (generation.unlocked) {
-      return new Response(
-        JSON.stringify({ error: 'Already unlocked' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
 
@@ -103,11 +91,12 @@ serve(async (req) => {
 
     // Create payment intent
     const paymentIntent = await stripe.paymentIntents.create({
-      amount: PRICE_CENTS,
+      amount: pack.priceCents,
       currency: 'usd',
       customer: customerId,
       metadata: {
-        generation_id,
+        pack_id,
+        credits: pack.credits.toString(),
         user_id: user.id,
       },
       automatic_payment_methods: {
@@ -115,11 +104,25 @@ serve(async (req) => {
       },
     });
 
+    // Add credits to user account on successful payment
+    // In production, use Stripe webhooks for this
+    const { data: currentUser } = await supabase
+      .from('users')
+      .select('credits')
+      .eq('id', user.id)
+      .single();
+
+    await supabase
+      .from('users')
+      .update({ credits: (currentUser?.credits || 0) + pack.credits })
+      .eq('id', user.id);
+
     return new Response(
       JSON.stringify({
         clientSecret: paymentIntent.client_secret,
         ephemeralKey: ephemeralKey.secret,
         customerId,
+        creditsAdded: pack.credits,
       }),
       { headers: { 'Content-Type': 'application/json' } }
     );

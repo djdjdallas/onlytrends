@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,8 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { COLORS, SPACING, FONTS, SHADOWS } from '../constants/theme';
+import { useAuth } from '../hooks/useAuth';
+import { getUserProfile } from '../lib/supabase';
 
 const { width } = Dimensions.get('window');
 const PHOTO_SIZE = (width - SPACING.lg * 2 - SPACING.sm * 2) / 3;
@@ -20,15 +22,25 @@ const MIN_PHOTOS = 5;
 const MAX_PHOTOS = 10;
 
 export default function UploadScreen({ navigation }) {
+  const { user } = useAuth();
   const [photos, setPhotos] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [credits, setCredits] = useState(null);
+
+  useEffect(() => {
+    if (user) {
+      getUserProfile(user.id)
+        .then((profile) => setCredits(profile.credits))
+        .catch(() => setCredits(null));
+    }
+  }, [user]);
 
   const pickImages = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
       Alert.alert(
         'Permission Required',
-        'ShotAI needs access to your photo library to select selfies.'
+        'FanShot needs access to your photo library to select reference photos.'
       );
       return;
     }
@@ -74,7 +86,7 @@ export default function UploadScreen({ navigation }) {
     if (photos.length < MIN_PHOTOS) {
       Alert.alert(
         'More Photos Needed',
-        `Please upload at least ${MIN_PHOTOS} selfies for best results. You have ${photos.length}.`
+        `Please upload at least ${MIN_PHOTOS} reference photos for best results. You have ${photos.length}.`
       );
       return;
     }
@@ -112,9 +124,17 @@ export default function UploadScreen({ navigation }) {
       <StatusBar barStyle="light-content" />
 
       <View style={styles.header}>
-        <Text style={styles.title}>Upload Your Selfies</Text>
+        <View style={styles.headerTop}>
+          <Text style={styles.title}>Upload Reference Photos</Text>
+          {credits !== null && (
+            <View style={styles.creditsBadge}>
+              <Text style={styles.creditsIcon}>💎</Text>
+              <Text style={styles.creditsText}>{credits} credits</Text>
+            </View>
+          )}
+        </View>
         <Text style={styles.subtitle}>
-          Select {MIN_PHOTOS}-{MAX_PHOTOS} clear, front-facing photos for best results
+          Select {MIN_PHOTOS}-{MAX_PHOTOS} clear photos for best AI generation results
         </Text>
       </View>
 
@@ -133,9 +153,9 @@ export default function UploadScreen({ navigation }) {
         {photos.length === 0 ? (
           <TouchableOpacity style={styles.emptyState} onPress={pickImages}>
             <Text style={styles.emptyIcon}>📷</Text>
-            <Text style={styles.emptyTitle}>Tap to select selfies</Text>
+            <Text style={styles.emptyTitle}>Tap to select photos</Text>
             <Text style={styles.emptySubtitle}>
-              Choose clear photos where your face is visible
+              Choose clear, well-lit photos that show your best angles
             </Text>
           </TouchableOpacity>
         ) : (
@@ -154,10 +174,11 @@ export default function UploadScreen({ navigation }) {
       </View>
 
       <View style={styles.tips}>
-        <Text style={styles.tipsTitle}>Tips for best results:</Text>
-        <Text style={styles.tipText}>• Use well-lit, clear photos</Text>
-        <Text style={styles.tipText}>• Face the camera directly</Text>
-        <Text style={styles.tipText}>• Avoid group photos or heavy filters</Text>
+        <Text style={styles.tipsTitle}>Tips for creator content:</Text>
+        <Text style={styles.tipText}>• Use well-lit, high-quality photos</Text>
+        <Text style={styles.tipText}>• Include a mix of angles and poses</Text>
+        <Text style={styles.tipText}>• Avoid heavy filters or group shots</Text>
+        <Text style={styles.tipText}>• Photos with clear backgrounds work best</Text>
       </View>
 
       <View style={styles.footer}>
@@ -168,10 +189,10 @@ export default function UploadScreen({ navigation }) {
           activeOpacity={0.8}
         >
           {loading ? (
-            <ActivityIndicator color={COLORS.white} />
+            <ActivityIndicator color={COLORS.dark} />
           ) : (
             <Text style={styles.continueText}>
-              Choose Style →
+              Choose Style
             </Text>
           )}
         </TouchableOpacity>
@@ -190,11 +211,36 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.lg,
     marginBottom: SPACING.md,
   },
+  headerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.xs,
+  },
   title: {
     fontSize: FONTS.sizes.xl,
     fontWeight: FONTS.weights.bold,
     color: COLORS.white,
-    marginBottom: SPACING.xs,
+    flex: 1,
+  },
+  creditsBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.accent + '20',
+    borderRadius: 12,
+    paddingVertical: SPACING.xs,
+    paddingHorizontal: SPACING.sm,
+    borderWidth: 1,
+    borderColor: COLORS.accent + '40',
+    gap: 4,
+  },
+  creditsIcon: {
+    fontSize: 14,
+  },
+  creditsText: {
+    fontSize: FONTS.sizes.xs,
+    fontWeight: FONTS.weights.semibold,
+    color: COLORS.accent,
   },
   subtitle: {
     fontSize: FONTS.sizes.sm,
@@ -338,6 +384,6 @@ const styles = StyleSheet.create({
   continueText: {
     fontSize: FONTS.sizes.md,
     fontWeight: FONTS.weights.bold,
-    color: COLORS.white,
+    color: COLORS.dark,
   },
 });

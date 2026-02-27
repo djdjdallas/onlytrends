@@ -20,7 +20,7 @@ export async function uploadImage(userId, uri, fileName) {
   const filePath = `${userId}/${fileName}`;
 
   const { data, error } = await supabase.storage
-    .from('selfies')
+    .from('uploads')
     .upload(filePath, blob, {
       contentType: 'image/jpeg',
       upsert: true,
@@ -29,7 +29,7 @@ export async function uploadImage(userId, uri, fileName) {
   if (error) throw error;
 
   const { data: urlData } = supabase.storage
-    .from('selfies')
+    .from('uploads')
     .getPublicUrl(filePath);
 
   return urlData.publicUrl;
@@ -38,15 +38,17 @@ export async function uploadImage(userId, uri, fileName) {
 /**
  * Create a new generation record
  */
-export async function createGeneration(userId, style, inputUrls) {
+export async function createGeneration(userId, style, platform, inputUrls) {
   const { data, error } = await supabase
     .from('generations')
     .insert({
       user_id: userId,
       style,
+      platform,
       status: 'pending',
       input_urls: inputUrls,
       output_urls: [],
+      captions: [],
     })
     .select()
     .single();
@@ -96,13 +98,32 @@ export async function getUserGenerations(userId) {
 }
 
 /**
- * Update user credits after payment
+ * Get user profile with credits
  */
-export async function unlockGeneration(generationId) {
+export async function getUserProfile(userId) {
   const { data, error } = await supabase
-    .from('generations')
-    .update({ unlocked: true })
-    .eq('id', generationId)
+    .from('users')
+    .select('*')
+    .eq('id', userId)
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+/**
+ * Deduct credits from user
+ */
+export async function deductCredits(userId, amount) {
+  const profile = await getUserProfile(userId);
+  if (profile.credits < amount) {
+    throw new Error('Insufficient credits');
+  }
+
+  const { data, error } = await supabase
+    .from('users')
+    .update({ credits: profile.credits - amount })
+    .eq('id', userId)
     .select()
     .single();
 
@@ -127,7 +148,8 @@ export async function getOrCreateUser(authUser) {
     .insert({
       id: authUser.id,
       email: authUser.email,
-      credits_remaining: 0,
+      credits: 3,
+      platform: {},
     })
     .select()
     .single();
@@ -137,11 +159,23 @@ export async function getOrCreateUser(authUser) {
 }
 
 /**
- * Create a Stripe payment intent via Edge Function
+ * Create a Stripe payment intent via Edge Function for credit packs
  */
-export async function createPaymentIntent(generationId) {
+export async function createPaymentIntent(packId) {
   const { data, error } = await supabase.functions.invoke('create-payment', {
-    body: { generation_id: generationId },
+    body: { pack_id: packId },
+  });
+
+  if (error) throw error;
+  return data;
+}
+
+/**
+ * Generate captions via Edge Function
+ */
+export async function generateCaptions(generationId, platform) {
+  const { data, error } = await supabase.functions.invoke('generate-captions', {
+    body: { generation_id: generationId, platform },
   });
 
   if (error) throw error;

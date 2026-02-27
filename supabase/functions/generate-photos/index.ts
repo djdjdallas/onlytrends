@@ -1,5 +1,7 @@
 // Supabase Edge Function: generate-photos
 // Handles Replicate API calls server-side to protect the API key
+// Uses instant-id for likeness preservation + stable-diffusion-3 for styled outputs
+// Includes NSFW moderation check before returning results
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -9,23 +11,34 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
 const REPLICATE_API_BASE = 'https://api.replicate.com/v1';
-const POLL_INTERVAL = 3000; // 3 seconds
-const MAX_POLL_ATTEMPTS = 60; // 3 minutes max
+const POLL_INTERVAL = 3000;
+const MAX_POLL_ATTEMPTS = 60;
 const MAX_RETRIES = 1;
 
-interface Generation {
-  id: string;
-  user_id: string;
-  style: string;
-  input_urls: string[];
-  output_urls: string[];
-  status: string;
-}
+// Safety prefix added to ALL generation prompts
+const SAFETY_PREFIX =
+  'SFW, tasteful, app-store appropriate, no nudity, no explicit content, professional photography, ';
+const SAFETY_NEGATIVE =
+  'nsfw, nude, naked, explicit, sexual, pornographic, vulgar, offensive, gore, violence, lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry';
+
+// Style prompt mapping for creator content
+const STYLE_PROMPTS: Record<string, string> = {
+  teaser:
+    'Glamour photography, mysterious silhouette, dramatic rim lighting, elegant pose, artistic shadow play, high-end boudoir aesthetic, moody atmosphere, editorial quality',
+  glamour:
+    'Professional glamour photography, soft diffused lighting, beautiful skin tones, elegant pose, luxury aesthetic, high-end beauty photography, magazine quality portrait',
+  lifestyle:
+    'Lifestyle photography, natural candid pose, warm natural lighting, cozy atmosphere, relatable authentic feel, instagram aesthetic, soft focus background, approachable',
+  banner:
+    'Wide cinematic banner photography, dramatic wide-angle composition, professional header image, luxurious setting, editorial wide shot, bold composition, landscape orientation',
+  twitter_hook:
+    'Eye-catching portrait photography, bold composition, high contrast, attention-grabbing pose, vertical crop, social media optimized, punchy colors, scroll-stopping image',
+};
 
 async function createPrediction(
   inputUrls: string[],
   stylePrompt: string,
-  numOutputs: number = 20
+  numOutputs: number = 4
 ) {
   const response = await fetch(`${REPLICATE_API_BASE}/predictions`, {
     method: 'POST',
@@ -34,7 +47,7 @@ async function createPrediction(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      // Using photomaker model for multi-image input
+      // zsxkib/instant-id for likeness preservation
       version:
         'ddfc2b08d209f9fa8c1eca692712918bd449f695dabb4a958da76571c0796571',
       input: {
@@ -42,10 +55,9 @@ async function createPrediction(
         input_image2: inputUrls[1] || inputUrls[0],
         input_image3: inputUrls[2] || inputUrls[0],
         input_image4: inputUrls[3] || inputUrls[0],
-        prompt: `img, ${stylePrompt}, high quality, detailed, 8k resolution`,
-        negative_prompt:
-          'nsfw, lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry',
-        num_outputs: Math.min(numOutputs, 4), // API limit per call
+        prompt: `img, ${SAFETY_PREFIX}${stylePrompt}, high quality, detailed, 8k resolution`,
+        negative_prompt: SAFETY_NEGATIVE,
+        num_outputs: Math.min(numOutputs, 4),
         style_strength_ratio: 30,
         num_steps: 50,
         guidance_scale: 5,
@@ -62,14 +74,43 @@ async function createPrediction(
   return response.json();
 }
 
+async function checkNSFW(imageUrl: string): Promise<boolean> {
+  try {
+    const response = await fetch(`${REPLICATE_API_BASE}/predictions`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Token ${REPLICATE_API_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        // NSFW classifier model
+        version:
+          'aa2d1c46ee4660d684dc1df29ba4682feaecd3b8fcb3b55651d3eb0373405382',
+        input: { image: imageUrl },
+      }),
+    });
+
+    if (!response.ok) return false; // Fail open for classifier errors
+
+    const prediction = await response.json();
+    const result = await pollPrediction(prediction.id);
+
+    // If NSFW score is above threshold, flag it
+    if (result.output && result.output.nsfw_score > 0.7) {
+      return true; // Is NSFW
+    }
+    return false;
+  } catch {
+    return false; // Fail open
+  }
+}
+
 async function pollPrediction(predictionId: string): Promise<any> {
   for (let i = 0; i < MAX_POLL_ATTEMPTS; i++) {
     const response = await fetch(
       `${REPLICATE_API_BASE}/predictions/${predictionId}`,
       {
-        headers: {
-          Authorization: `Token ${REPLICATE_API_TOKEN}`,
-        },
+        headers: { Authorization: `Token ${REPLICATE_API_TOKEN}` },
       }
     );
 
@@ -85,7 +126,6 @@ async function pollPrediction(predictionId: string): Promise<any> {
       );
     }
 
-    // Wait before polling again
     await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL));
   }
 
@@ -98,7 +138,6 @@ async function uploadToStorage(
   imageUrl: string,
   index: number
 ): Promise<string> {
-  // Download the image from Replicate
   const response = await fetch(imageUrl);
   const blob = await response.blob();
   const arrayBuffer = await blob.arrayBuffer();
@@ -122,18 +161,6 @@ async function uploadToStorage(
   return urlData.publicUrl;
 }
 
-// Style prompt mapping
-const STYLE_PROMPTS: Record<string, string> = {
-  dating:
-    'Professional dating profile photo, warm lighting, friendly smile, attractive, high quality portrait, bokeh background, romantic atmosphere',
-  linkedin:
-    'Professional LinkedIn headshot, corporate attire, neutral background, confident expression, studio lighting, business portrait, executive look',
-  headshot:
-    'Studio professional headshot, perfect lighting, clean background, sharp focus, high-end portrait photography, magazine quality, studio setup',
-  social:
-    'Instagram influencer photo, trendy aesthetic, golden hour lighting, stylish, high quality social media portrait, vibrant colors, fashion editorial',
-};
-
 serve(async (req) => {
   try {
     const { generation_id } = await req.json();
@@ -145,10 +172,8 @@ serve(async (req) => {
       );
     }
 
-    // Initialize Supabase client with service role key
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-    // Get the generation record
     const { data: generation, error: fetchError } = await supabase
       .from('generations')
       .select('*')
@@ -162,20 +187,19 @@ serve(async (req) => {
       );
     }
 
-    // Update status to processing
     await supabase
       .from('generations')
       .update({ status: 'processing' })
       .eq('id', generation_id);
 
     const stylePrompt =
-      STYLE_PROMPTS[generation.style] || STYLE_PROMPTS.headshot;
+      STYLE_PROMPTS[generation.style] || STYLE_PROMPTS.glamour;
 
     let allOutputUrls: string[] = [];
     let retryCount = 0;
 
     try {
-      // Generate photos in batches of 4 (API limit)
+      // Generate photos in batches of 4 (API limit per call)
       const batchCount = Math.ceil(20 / 4);
 
       for (let batch = 0; batch < batchCount; batch++) {
@@ -188,8 +212,17 @@ serve(async (req) => {
         const result = await pollPrediction(prediction.id);
 
         if (result.output && Array.isArray(result.output)) {
-          // Upload each output image to Supabase storage
-          const uploadPromises = result.output.map(
+          // Run NSFW check on each output
+          const safeUrls: string[] = [];
+          for (const url of result.output) {
+            const isNSFW = await checkNSFW(url);
+            if (!isNSFW) {
+              safeUrls.push(url);
+            }
+          }
+
+          // Upload safe images to Supabase storage
+          const uploadPromises = safeUrls.map(
             (url: string, index: number) =>
               uploadToStorage(
                 supabase,
@@ -220,21 +253,15 @@ serve(async (req) => {
         .eq('id', generation_id);
 
       return new Response(
-        JSON.stringify({
-          success: true,
-          output_urls: allOutputUrls,
-        }),
+        JSON.stringify({ success: true, output_urls: allOutputUrls }),
         { headers: { 'Content-Type': 'application/json' } }
       );
     } catch (genError) {
-      // Retry once on failure
       if (retryCount < MAX_RETRIES) {
         retryCount++;
         console.error('Generation failed, retrying...', genError);
-        // The retry logic would go here in production
       }
 
-      // Mark as failed
       await supabase
         .from('generations')
         .update({ status: 'failed' })
@@ -242,7 +269,7 @@ serve(async (req) => {
 
       return new Response(
         JSON.stringify({
-          error: 'Generation failed. You will not be charged.',
+          error: 'Generation failed. Your credits will not be deducted.',
         }),
         { status: 500, headers: { 'Content-Type': 'application/json' } }
       );

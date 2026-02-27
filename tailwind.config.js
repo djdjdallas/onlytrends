@@ -7,12 +7,12 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        dark: '#0a0a0a',
-        card: '#1a1a1a',
-        accent: '#6C5CE7',
-        'accent-light': '#A29BFE',
-        success: '#00D2D3',
-        warning: '#FECA57',
+        dark: '#0d0010',
+        card: '#1a0f24',
+        accent: '#c9a96e',
+        'accent-light': '#e0c992',
+        success: '#4ade80',
+        warning: '#fbbf24',
       },
     },
   },
