@@ -1,0 +1,56 @@
+{
+  "expo": {
+    "name": "ShotAI",
+    "slug": "shotai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0a0a0a"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.shotai.app",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "ShotAI needs access to your photo library to select selfies for AI enhancement.",
+        "NSPhotoLibraryAddUsageDescription": "ShotAI needs permission to save generated photos to your camera roll.",
+        "NSCameraUsageDescription": "ShotAI can use your camera to take selfies for AI enhancement."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0a0a0a"
+      },
+      "package": "com.shotai.app",
+      "permissions": [
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE",
+        "CAMERA"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "ShotAI needs access to your photos to select selfies for AI enhancement."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "ShotAI needs permission to save generated photos to your camera roll.",
+          "savePhotosPermission": "ShotAI needs permission to save generated photos to your camera roll."
+        }
+      ],
+      "@stripe/stripe-react-native"
+    ]
+  }
+}
